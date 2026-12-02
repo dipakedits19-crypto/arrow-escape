@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Arrow Escape</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #fff; color: #14213d;
+    display: flex; justify-content: center;
+    overflow-y: auto; touch-action: manipulation; user-select: none;
+  }
+  .app { width: 100%; max-width: 420px; min-height: 100%; display: flex; flex-direction: column; padding: 12px 12px 14px; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .btn-icon {
+    width: 52px; height: 52px; border: none; border-radius: 16px;
+    background: #2563eb; color: #fff; font-size: 20px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .btn-icon.dark { background: #14213d; }
+  .brand { text-align: center; }
+  .brand h1 { font-size: 24px; font-weight: 800; letter-spacing: .5px; }
+  .brand h1 span { color: #2563eb; }
+  .brand p { font-size: 12px; color: #64748b; margin-top: 2px; }
+
+  .hud { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 10px; gap: 6px; flex-wrap: wrap; }
+  .pill { background: #14213d; color: #fff; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .pill b { color: #facc15; }
+  .pill.hearts b { color: #f87171; }
+  .pill.timer.danger b { color: #f87171; }
+  .pill.gems { cursor: pointer; background: #1e40af; }
+  .pill.gems b { color: #7dd3fc; }
+  .pill.gems small { font-size: 11px; opacity: .85; margin-left: 4px; }
+  .pill.trophy { background: #92400e; }
+  .pill.trophy b { color: #fde68a; }
+  .pill.streak b { color: #4ade80; }
+  .hidden { display: none !important; }
+
+  .board {
+    display: grid; gap: 6px; padding: 8px; width: 100%;
+    border: 2px solid #cbd5e1; border-radius: 22px; background: #fff;
+    margin: auto 0;
+  }
+  .cell {
+    aspect-ratio: 1; background: #f1f5f9; border: 1px solid #e2e8f0;
+    border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  }
+  .cell.wrong-cell { animation: redblink .6s; }
+  @keyframes redblink {
+    0%, 100% { background: #f1f5f9; box-shadow: none; }
+    20%, 60% { background: #ef4444; box-shadow: inset 0 0 0 3px #b91c1c; }
+    40%, 80% { background: #f1f5f9; box-shadow: none; }
+  }
+  .arrow {
+    width: 100%; height: 100%; display: grid; place-items: center; cursor: pointer;
+    transition: transform .22s ease-in, opacity .22s ease-in;
+  }
+  .arrow svg { width: 88%; height: 88%; transition: transform .2s; }
+  .boardwrap { position: relative; margin: auto 0; width: 100%; }
+  .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .ring rect {
+    x: 2.5px; y: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); rx: 21px;
+    fill: none; stroke: #22c55e; stroke-width: 2.5px; stroke-linecap: round;
+    stroke-dasharray: 100 100; transition: stroke-dasharray .1s linear, stroke .3s;
+    filter: drop-shadow(0 0 5px currentColor);
+  }
+  .ring.danger rect { animation: ringpulse .5s infinite alternate; }
+  @keyframes ringpulse { from { opacity: 1; stroke-width: 2.5px; } to { opacity: .4; stroke-width: 4.5px; } }
+  .board.big-arrows { gap: 2px; padding: 3px; }
+  .board.big-arrows .cell { border-radius: 8px; border: none; }
+  .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .tracks button { padding: 10px 4px; border: none; border-radius: 12px; background: #f1f5f9; color: #14213d; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .tracks button.active { background: #2563eb; color: #fff; }
+  .board.big-arrows .arrow svg { width: 100%; height: 100%; }
+  .arrow.shake { animation: shake .3s; }
+  .arrow.wrong path { fill: #dc2626 !important; }
+  .arrow.hint svg { filter: drop-shadow(0 0 6px #22c55e) drop-shadow(0 0 2px #22c55e); transform: scale(1.12); }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .msg { min-height: 22px; text-align: center; font-size: 14px; color: #dc2626; margin-top: 10px; font-weight: 600; }
+
+  .bottom { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .bbtn {
+    position: relative; border: none; background: #f8fafc; border-radius: 18px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .12); padding: 12px 0 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 13px; font-weight: 600; color: #14213d; cursor: pointer;
+  }
+  .bbtn:active { transform: scale(.96); }
+  .bbtn .ico { font-size: 22px; color: #2563eb; }
+  .badge {
+    position: absolute; top: -6px; right: 10px; background: #dc2626; color: #fff;
+    border-radius: 999px; min-width: 20px; height: 20px; font-size: 12px;
+    display: grid; place-items: center; padding: 0 5px;
+  }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+    z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .card { background: #fff; border-radius: 22px; padding: 24px; width: 100%; max-width: 320px; text-align: center; max-height: 90vh; overflow-y: auto; }
+  .card h2 { font-size: 22px; margin-bottom: 6px; }
+  .card p { font-size: 14px; color: #64748b; }
+  .stars { font-size: 34px; letter-spacing: 6px; margin: 10px 0 4px; }
+  .stars .on { color: #facc15; }
+  .stars .off { color: #cbd5e1; }
+  .reward { font-size: 18px; font-weight: 800; color: #2563eb; margin-top: 6px; }
+  .breakdown { font-size: 13px; color: #334155; margin-top: 6px; line-height: 1.6; text-align: left; }
+  .note { min-height: 18px; font-size: 13px; font-weight: 600; margin-top: 8px; color: #dc2626; }
+  .note.good { color: #16a34a; }
+  .btn-main {
+    width: 100%; margin-top: 12px; border: none; border-radius: 14px; padding: 12px;
+    background: #2563eb; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .btn-main:active { transform: scale(.98); }
+  .btn-ghost { background: #f1f5f9; color: #14213d; }
+  .btn-danger { background: #dc2626; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; font-size: 15px; }
+  .row input { width: 22px; height: 22px; }
+  .section-title { margin-top: 18px; font-size: 14px; font-weight: 700; text-align: left; color: #14213d; }
+  .seg { display: flex; gap: 6px; margin-top: 8px; }
+  .seg button {
+    flex: 1; padding: 10px 0; border: none; border-radius: 12px;
+    background: #f1f5f9; color: #14213d; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .seg button.active { background: #2563eb; color: #fff; }
+  /* Premium mode bar on the main screen */
+  .modebar { margin: 4px 0 10px; padding: 12px; border-radius: 20px; background: linear-gradient(135deg, #0f172a, #1e3a8a); box-shadow: 0 8px 22px rgba(15, 23, 42, .35); }
+  .modebar-title { color: #bfdbfe; font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; text-align: center; margin-bottom: 8px; }
+  #diffSeg.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #diffSeg.modes button {
+    border: none; border-radius: 14px; padding: 11px 0; cursor: pointer;
+    background: rgba(255, 255, 255, .12); color: #e2e8f0; font-size: 14px; font-weight: 800; letter-spacing: .3px;
+    transition: transform .15s, box-shadow .15s, background .15s;
+  }
+  #diffSeg.modes button.active {
+    background: linear-gradient(135deg, #facc15, #f59e0b); color: #14213d;
+    box-shadow: 0 0 0 2px #fde68a, 0 6px 16px rgba(250, 204, 21, .45); transform: translateY(-1px);
+  }
+  .modebar p { color: #cbd5e1; font-size: 12px; text-align: center; margin-top: 8px; line-height: 1.4; }
+  .modebar #diffProgress { color: #fde68a; font-weight: 700; }
+  /* Clearer settings sections */
+  .section-title { margin-top: 18px; padding-top: 10px; border-top: 2px solid #e2e8f0; font-size: 16px; font-weight: 800; color: #2563eb; }
+  #diffSeg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #sfxSeg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg button { border: 2px solid #cbd5e1; padding: 12px 0; font-size: 15px; }
+  .seg button.active { border-color: #1d4ed8; background: #2563eb; color: #fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <button class="btn-icon" id="homeBtn" aria-label="Home">⌂</button>
+    <div class="brand">
+      <h1>ARROW <span>ESCAPE</span></h1>
+      <p>Every arrow has a way out.</p>
+    </div>
+    <button class="btn-icon dark" id="pauseBtn" aria-label="Pause">❚❚</button>
+  </div>
+
+  <div class="hud">
+    <div class="pill" id="levelPill">Level 1</div>
+    <div class="pill hearts hidden" id="livesPill">❤ <b id="lives">0</b></div>
+    <div class="pill timer" id="timerPill">⏱ <b id="timer">0:00</b></div>
+    <div class="pill">Left: <b id="left">0</b></div>
+    <div class="pill gems" id="gemsPill" role="button" aria-label="Open shop">💎 <b id="diamonds">0</b><small>Shop</small></div>
+    <div class="pill trophy hidden" id="trophyPill">🏆 <b id="trophies">0</b></div>
+    <div class="pill streak hidden" id="streakPill">Combo <b id="streak">0</b></div>
+    <div class="pill">Moves: <b id="moves">0</b></div>
+  </div>
+
+  <div class="modebar">
+    <div class="modebar-title">Choose your mode</div>
+    <div class="modes" id="diffSeg">
+      <button data-diff="normal">Normal</button>
+      <button data-diff="hard">Hard</button>
+      <button data-diff="expert">Expert</button>
+      <button data-diff="master">Master</button>
+    </div>
+    <p id="diffDesc"></p>
+    <p id="diffProgress"></p>
+  </div>
+
+  <div class="boardwrap">
+    <div class="board" id="board"></div>
+    <svg class="ring hidden" id="ring" aria-hidden="true"><rect id="ringRect" pathLength="100"></rect></svg>
+  </div>
+  <div class="msg" id="msg"></div>
+
+  <div class="bottom" style="margin-top: 12px;">
+    <button class="bbtn" id="undoBtn"><span class="ico">↶</span>Undo<span class="badge hidden" id="undoCount">0</span></button>
+    <button class="bbtn" id="hintBtn"><span class="ico">💡</span>Hint<span class="badge" id="hintCount">3</span></button>
+    <button class="bbtn" id="restartBtn"><span class="ico">⟳</span>Restart</button>
+    <button class="bbtn" id="settingsBtn"><span class="ico">⚙</span>Settings</button>
+  </div>
+</div>
+
+<!-- Pause / Home overlay -->
+<div class="overlay" id="pauseOverlay">
+  <div class="card">
+    <h2>Paused</h2>
+    <p>The game is paused.</p>
+    <button class="btn-main" id="resumeBtn">Resume</button>
+    <button class="btn-main btn-ghost" id="pauseShopBtn">Shop</button>
+    <button class="btn-main btn-ghost" id="pauseRestartBtn">Restart Level</button>
+  </div>
+</div>
+
+<!-- Level complete overlay with rewards -->
+<div class="overlay" id="winOverlay">
+  <div class="card">
+    <h2>Level Complete!</h2>
+    <div class="stars" id="winStars"></div>
+    <p id="winText">All arrows have escaped.</p>
+    <p id="winStats" style="font-size: 13px; margin-top: 4px;"></p>
+    <div class="reward" id="winReward"></div>
+    <div class="breakdown" id="winBreakdown"></div>
+    <button class="btn-main" id="nextBtn">Next Level</button>
+    <button class="btn-main btn-ghost" id="winRestartBtn">Replay</button>
+  </div>
+</div>
+
+<!-- Game over / time up overlay -->
+<div class="overlay" id="loseOverlay">
+  <div class="card">
+    <h2 id="loseTitle">Game Over</h2>
+    <p id="loseText">You ran out of lives. Wrong arrows cost a life.</p>
+    <button class="btn-main" id="loseBuyLifeBtn">Buy 1 Life</button>
+    <div class="note" id="loseNote"></div>
+    <button class="btn-main btn-danger" id="loseRetryBtn">Try Again</button>
+  </div>
+</div>
+
+<!-- Shop overlay -->
+<div class="overlay" id="shopOverlay">
+  <div class="card">
+    <h2 id="shopTitle">Shop</h2>
+    <p>Diamonds: <b id="shopGems">0</b> 💎</p>
+    <p id="shopTrophies" class="hidden" style="font-size: 13px;"></p>
+    <p id="shopOwned" style="font-size: 13px; margin-top: 4px;"></p>
+    <p style="font-size: 12px; margin-top: 4px;">Diamonds and purchases work only in the mode they were earned in.</p>
+    <button class="btn-main" id="buyHintBtn">+1 Hint</button>
+    <button class="btn-main" id="buyLifeBtn">+1 Life</button>
+    <button class="btn-main" id="buyUndoBtn">+1 Undo</button>
+    <div class="note" id="shopNote"></div>
+    <button class="btn-main btn-ghost" id="shopCloseBtn">Close</button>
+  </div>
+</div>
+
+<!-- Settings overlay -->
+<div class="overlay" id="settingsOverlay">
+  <div class="card">
+    <h2>Settings</h2>
+    <label class="row">
+      Sound effects
+      <input type="checkbox" id="soundToggle">
+    </label>
+    <label class="row">
+      Haptic feedback
+      <input type="checkbox" id="hapticToggle">
+    </label>
+    <label class="row">
+      Background music
+      <input type="checkbox" id="musicToggle">
+    </label>
+    <div class="section-title">Choose music</div>
+    <div class="tracks" id="trackList"></div>
+    <div class="section-title">Sound effects</div>
+    <div class="seg" id="sfxSeg">
+      <button data-sfx="0">Classic</button>
+      <button data-sfx="1">Soft</button>
+      <button data-sfx="2">Retro</button>
+    </div>
+    <button class="btn-main btn-danger" id="resetProgressBtn">Reset Progress</button>
+    <button class="btn-main" id="settingsCloseBtn">Close</button>
+  </div>
+</div>
+
+<script>
+// ---------- Constants ----------
+const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+const ROT = { R: 0, D: 90, L: 180, U: 270 };
+const COLORS = { b: '#2563eb', n: '#14213d' };
+const PRICES = { hint: 8, life: 20, undo: 6 };   // in 💎
+const LIFE_TROPHY_PRICE = 2;                      // Expert and Master: a life costs 2 🏆
+const STAR_FACTOR = [0, 0.5, 1, 1.5];             // reward factor for 0, 1, 2, 3 stars
+
+// Each mode is its own game: its own levels, progress, wallet and kind of reward.
+//   sizeFor(n):       board size (rows = cols)
+//   density:          share of cells that get an arrow
+//   arrowGrowth:      how fast the arrow count rises with n
+//   minArrows:        the fewest arrows on a board
+//   maxFree:          most arrows allowed to be free in any step (1 = only one correct move every time)
+//   minRounds(n):    minimum length of the removal chain
+//   hints:            free hints per level
+//   undos:            free undos per level (null = unlimited)
+//   lives:            wrong taps allowed before Game Over (null = no limit)
+//   parSeconds(n):    target time for the time bonus (null = no time bonus)
+//   timeLimit(n):     time limit in seconds. Going over it is a loss (null = no limit)
+//   gemMult:          how many diamonds the mode pays
+//   rewards:          'gems'   = diamonds only
+//                     'items'  = diamonds, plus a Hint (3★ on levels 3, 6, 9…) and an Undo (combo 8+)
+//                     'trophy' = few diamonds, plus a Trophy (3★ on levels 5, 10, 15…)
+const DIFF = {
+  normal: {
+    label: 'Normal', density: 0.45, arrowGrowth: 1.2, minArrows: 0, maxFree: 2, hints: 3, undos: null, lives: null,
+    parSeconds: null, timeLimit: null, gemMult: 0.8, rewards: 'gems',
+    sizeFor: n => (n <= 9 ? 4 : 5),
+    minRounds: n => 3 + Math.floor(n / 4),
+    desc: 'Relaxed. Rewards: 💎 for clears and stars.',
+  },
+  hard: {
+    label: 'Hard', density: 0.55, arrowGrowth: 1.3, minArrows: 0, maxFree: 1, hints: 2, undos: 2, lives: 3,
+    parSeconds: n => 25 + n * 5, timeLimit: null, gemMult: 0.8, rewards: 'items',
+    sizeFor: n => (n <= 4 ? 5 : n <= 14 ? 6 : 7),
+    minRounds: n => 4 + Math.floor(n * 0.6),
+    desc: 'Only one correct move at a time. Rewards: 💎, a Hint for 3★ on levels 3, 6, 9… and an Undo for combos of 8+.',
+  },
+  expert: {
+    label: 'Expert', density: 0.6, arrowGrowth: 1.5, minArrows: 0, maxFree: 1, hints: 1, undos: 0, lives: 1,
+    parSeconds: n => 20 + n * 4, timeLimit: null, gemMult: 0.4, rewards: 'trophy',
+    sizeFor: n => (n <= 9 ? 6 : 7),
+    minRounds: n => 5 + Math.floor(n * 0.8),
+    desc: 'Long chains, 1 hint, 1 life. Rewards: 🏆 for 3★ on levels 5, 10, 15… A life costs 2 🏆.',
+  },
+  master: {
+    label: 'Master', density: 0.6, arrowGrowth: 1.5, minArrows: 12, maxFree: 1, hints: 1, undos: 0, lives: 1,
+    parSeconds: null, timeLimit: n => 60 + n * 2, gemMult: 0.4, rewards: 'trophy',
+    sizeFor: () => 9,
+    minRounds: () => 10,
+    desc: 'The hardest. Every board needs a chain of 10+ moves, and you must finish before the time runs out. 1 life. Rewards: 🏆.',
+  },
+};
+const DIFF_KEYS = Object.keys(DIFF);
+
+// Level 1 (Normal) is hand-made. Other levels are generated.
+// Format: [row, col, direction, color]  color: b = blue, n = navy
+const LEVEL1_ARROWS = [
+  [0, 0, 'R', 'b'],
+  [0, 2, 'U', 'n'],
+  [1, 1, 'L', 'b'],
+  [2, 0, 'U', 'n'],
+  [2, 3, 'D', 'b'],
+  [3, 1, 'D', 'n'],
+  [3, 3, 'L', 'b'],
+];
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+const board = $('board');
+const msgEl = $('msg');
+
+// Safe text setter: if an element is missing, it logs a clear message instead of crashing.
+function setText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+  else console.warn(`Missing element: #${id}`);
+}
+
+let LEVEL = null;
+let initial = [];
+let arrows = [];
+let history = [];
+let currentLevel = 1;
+let hintsLeft = 3;       // free hints left on this level
+let undosLeft = null;    // free undos left on this level (null = unlimited)
+let lives = null;        // lives left on this level (null = no lives)
+let hintsUsed = 0;
+let mistakes = 0;
+let moves = 0;           // successful exits this level
+let streak = 0;          // successful exits in a row without a mistake
+let bestStreak = 0;
+let busy = false;
+let finished = false;
+
+// Level timer: counts only while no overlay is open.
+let timeMs = 0;
+let timerId = null;
+
+let haptics = localStorage.getItem('arrowEscape.haptics') !== 'off';
+let sound = localStorage.getItem('arrowEscape.sound') !== 'off';
+let difficulty = localStorage.getItem('arrowEscape.difficulty');
+if (!DIFF[difficulty]) difficulty = 'normal';
+
+// Wallet of the current mode. Each mode has its own diamonds, purchases and trophies.
+let diamonds = 0;
+let trophies = 0;
+let inv = { hint: 0, undo: 0, life: 0 };
+
+// Generated levels are cached, so Try Again and Restart are instant.
+const levelCache = new Map();
+
+// ---------- Storage keys (per mode) ----------
+// Normal keeps the old keys, so existing progress is not lost.
+function suffix(d) { return d === 'normal' ? '' : '.' + d; }
+function maxKey(d) { return 'arrowEscape.max' + (d === 'normal' ? 'Level' : '.' + d); }
+function gemsKey(d) { return 'arrowEscape.diamonds' + suffix(d); }
+function invKey(d) { return 'arrowEscape.inv' + suffix(d); }
+function trophyKey(d) { return 'arrowEscape.trophies' + suffix(d); }
+
+function getMax(d) { return Number(localStorage.getItem(maxKey(d))) || 1; }
+function setMax(d, v) { localStorage.setItem(maxKey(d), v); }
+
+// Loads the wallet of the given mode.
+function loadWallet(d) {
+  diamonds = Number(localStorage.getItem(gemsKey(d))) || 0;
+  trophies = Number(localStorage.getItem(trophyKey(d))) || 0;
+  try {
+    inv = Object.assign({ hint: 0, undo: 0, life: 0 },
+      JSON.parse(localStorage.getItem(invKey(d))) || {});
+  } catch (e) {
+    inv = { hint: 0, undo: 0, life: 0 };
+  }
+}
+
+// Saves the current mode's wallet.
+function saveDiamonds() { localStorage.setItem(gemsKey(difficulty), diamonds); }
+function saveTrophies() { localStorage.setItem(trophyKey(difficulty), trophies); }
+function saveInv() { localStorage.setItem(invKey(difficulty), JSON.stringify(inv)); }
+
+// Star records per level, e.g. { "hard:12": { stars: 3, time: true, combo: false } }
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem('arrowEscape.records')) || {}; }
+  catch (e) { return {}; }
+}
+function saveRecords(r) { localStorage.setItem('arrowEscape.records', JSON.stringify(r)); }
+function getRecord(r, key) {
+  const v = r[key];
+  if (typeof v === 'number') return { stars: v, time: false, combo: false };
+  return { stars: (v && v.stars) || 0, time: !!(v && v.time), combo: !!(v && v.combo) };
+}
+
+// ---------- Sound and feedback ----------
+let audioCtx = null;
+// Three sound-effect styles. The player picks one in Settings.
+const SFX_STYLES = [
+  { name: 'Classic', type: null, vol: 1 },      // the original sounds
+  { name: 'Soft', type: 'sine', vol: 0.7 },     // gentle, round sounds
+  { name: 'Retro', type: 'square', vol: 0.6 },  // 8-bit arcade sounds
+];
+let sfxStyle = Math.min(Math.max(Number(localStorage.getItem('arrowEscape.sfx')) || 0, 0), SFX_STYLES.length - 1);
+
+function beep(freq, dur = 0.08, type = 'sine', vol = 0.12) {
+  if (!sound) return;
+  const st = SFX_STYLES[sfxStyle] || SFX_STYLES[0];
+  vol *= st.vol;
+  if (st.type) type = st.type;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch (e) { /* audio not available */ }
+}
+function sfxMove() { beep(660, 0.09, 'triangle'); }
+function sfxWrong() { beep(180, 0.18, 'sawtooth', 0.15); }
+function sfxWin() { beep(523, 0.12); setTimeout(() => beep(659, 0.12), 110); setTimeout(() => beep(784, 0.2), 220); }
+
+function buzz(pattern) {
+  if (haptics && navigator.vibrate) navigator.vibrate(pattern);
+}
+
+// ---------- Background music ----------
+// Made live with the Web Audio API, so no music file is needed.
+const MUSIC = { next: 0, step: 0, timer: null, gain: null, armed: false, noise: null };
+// 10 tracks. Each one has its own chords, tempo, sound and rhythm.
+const TRACKS = [
+  { name: 'Calm Dreams', bpm: 100, wave: 'triangle', vol: 0.05, oct: 12, len: 0.95, bass: 'sine', bell: true,
+    chords: [[57,60,64],[53,57,60],[48,52,55],[55,59,62]], arp: [0,1,2,1,2,1,2,1] },
+  { name: 'Happy Day', bpm: 120, wave: 'triangle', vol: 0.055, oct: 12, len: 0.8, bass: 'sine', drums: 'soft',
+    chords: [[48,52,55],[55,59,62],[57,60,64],[53,57,60]], arp: [0,2,1,2,0,2,1,2] },
+  { name: 'Chill Lofi', bpm: 76, wave: 'sine', vol: 0.07, oct: 12, len: 1.6, bass: 'triangle', drums: 'soft',
+    chords: [[50,53,57],[46,50,53],[53,57,60],[48,52,55]], arp: [0,-1,1,-1,2,-1,1,-1] },
+  { name: 'Adventure', bpm: 130, wave: 'square', vol: 0.025, oct: 12, len: 0.7, bass: 'triangle', drums: 'beat',
+    chords: [[52,55,59],[48,52,55],[55,59,62],[50,54,57]], arp: [0,1,2,1,0,1,2,1] },
+  { name: 'Space Float', bpm: 70, wave: 'sine', vol: 0.06, oct: 24, len: 2.5, bass: 'sine', bell: true,
+    chords: [[57,60,64],[52,55,59],[53,57,60],[48,52,55]], arp: [0,-1,-1,2,-1,-1,1,-1] },
+  { name: 'Night Pulse', bpm: 110, wave: 'sawtooth', vol: 0.02, oct: 12, len: 0.6, bass: 'triangle', bassVol: 0.1, drums: 'beat',
+    chords: [[48,51,55],[44,48,51],[51,55,58],[46,50,53]], arp: [0,0,2,0,1,0,2,0] },
+  { name: 'Music Box', bpm: 90, wave: 'sine', vol: 0.06, oct: 24, len: 1.2, bass: 'sine',
+    chords: [[48,52,55],[57,60,64],[53,57,60],[55,59,62]], arp: [2,1,0,1,2,1,0,1] },
+  { name: 'Retro 8-bit', bpm: 140, wave: 'square', vol: 0.025, oct: 12, len: 0.5, bass: 'square', bassVol: 0.04, drums: 'beat',
+    chords: [[57,60,64],[55,59,62],[53,57,60],[52,56,59]], arp: [0,2,1,2,0,2,1,2] },
+  { name: 'Jungle Drums', bpm: 105, wave: 'triangle', vol: 0.045, oct: 12, len: 0.6, bass: 'triangle', bassVol: 0.11, drums: 'beat',
+    chords: [[50,53,57],[48,52,55],[46,50,53],[45,49,52]], arp: [0,-1,2,0,-1,2,1,-1] },
+  { name: 'Soft Piano', bpm: 72, wave: 'triangle', vol: 0.07, oct: 12, len: 1.8, bass: 'sine',
+    chords: [[53,57,60],[48,52,55],[50,53,57],[46,50,53]], arp: [0,2,1,2,0,2,1,2] },
+];
+let trackIdx = Math.min(Math.max(Number(localStorage.getItem('arrowEscape.track')) || 0, 0), TRACKS.length - 1);
+let music = localStorage.getItem('arrowEscape.music') !== 'off';
+
+function getCtx() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
+  catch (e) { return null; }
+}
+
+// Drums are made from noise and a falling sine, so there is no audio file.
+function noiseBuf() {
+  if (!MUSIC.noise) {
+    const c = audioCtx;
+    const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.3), c.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    MUSIC.noise = b;
+  }
+  return MUSIC.noise;
+}
+function drumKick(t, vol) {
+  const c = audioCtx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  o.connect(g).connect(MUSIC.gain);
+  o.start(t); o.stop(t + 0.2);
+}
+function drumNoise(t, vol, dur, type, freq) {
+  const c = audioCtx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noiseBuf();
+  f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f).connect(g).connect(MUSIC.gain);
+  s.start(t); s.stop(t + dur + 0.02);
+}
+function drumHat(t, vol) { drumNoise(t, vol, 0.05, 'highpass', 7000); }
+function drumSnare(t) { drumNoise(t, 0.08, 0.12, 'bandpass', 1800); }
+
+// Settings: the list of 10 tracks. Tapping one plays it at once.
+function renderTracks() {
+  const box = $('trackList');
+  if (!box) return;
+  box.innerHTML = '';
+  TRACKS.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1}. ${t.name}`;
+    b.classList.toggle('active', i === trackIdx && music);
+    b.onclick = () => setTrack(i);
+    box.appendChild(b);
+  });
+}
+function setTrack(i) {
+  trackIdx = i;
+  localStorage.setItem('arrowEscape.track', i);
+  music = true;
+  localStorage.setItem('arrowEscape.music', 'on');
+  $('musicToggle').checked = true;
+  MUSIC.armed = true;
+  MUSIC.step = 0;
+  if (MUSIC.timer && audioCtx) MUSIC.next = audioCtx.currentTime + 0.05;
+  else startMusic();
+  renderTracks();
+}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+// Master speeds up in the last 10 seconds, to add tension.
+function musicBpm() {
+  const lim = limitMs();
+  const base = TRACKS[trackIdx].bpm;
+  if (lim && !finished && lim - timeMs <= 10000) return base * 1.4;
+  return lim ? base * 1.15 : base;
+}
+
+function musicNote(freq, t, dur, type, vol) {
+  const c = audioCtx;
+  const osc = c.createOscillator(), g = c.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(MUSIC.gain);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+function musicSchedule() {
+  const c = audioCtx;
+  if (!c || !MUSIC.gain) return;
+  while (MUSIC.next < c.currentTime + 0.3) {
+    const eighth = 60 / musicBpm() / 2;
+    const s = MUSIC.step;
+    const T = TRACKS[trackIdx];
+    const chord = T.chords[Math.floor(s / 8) % T.chords.length];
+    const ai = T.arp[s % 8];
+    if (ai >= 0) musicNote(mtof(chord[ai] + T.oct), MUSIC.next, eighth * T.len, T.wave, T.vol);
+    if (s % 8 === 0) musicNote(mtof(chord[0] - 12), MUSIC.next, eighth * 7, T.bass, T.bassVol || 0.09);
+    if (T.bell && s % 4 === 2) musicNote(mtof(chord[2] + 24), MUSIC.next, eighth * 1.5, 'sine', 0.025);
+    if (T.drums === 'soft') {
+      if (s % 8 === 0) drumKick(MUSIC.next, 0.1);
+      if (s % 2 === 1) drumHat(MUSIC.next, 0.02);
+    } else if (T.drums === 'beat') {
+      if (s % 4 === 0) drumKick(MUSIC.next, 0.16);
+      if (s % 8 === 4) drumSnare(MUSIC.next);
+      if (s % 2 === 1) drumHat(MUSIC.next, 0.03);
+    }
+    MUSIC.next += eighth;
+    MUSIC.step++;
+  }
+}
+
+function startMusic() {
+  if (!music || !MUSIC.armed || MUSIC.timer || document.hidden) return;
+  const c = getCtx();
+  if (!c) return;
+  try { if (c.state === 'suspended') c.resume(); } catch (e) {}
+  if (!MUSIC.gain) { MUSIC.gain = c.createGain(); MUSIC.gain.gain.value = 1; MUSIC.gain.connect(c.destination); }
+  MUSIC.next = c.currentTime + 0.05;
+  MUSIC.timer = setInterval(musicSchedule, 100);
+}
+
+function stopMusic() {
+  if (MUSIC.timer) { clearInterval(MUSIC.timer); MUSIC.timer = null; }
+}
+
+// Browsers only allow audio after a tap, so music starts on the first tap.
+document.addEventListener('pointerdown', () => {
+  MUSIC.armed = true;
+  const c = getCtx();
+  try { if (c && c.state === 'suspended') c.resume(); } catch (e) {}
+  startMusic();
+});
+document.addEventListener('visibilitychange', () => { document.hidden ? stopMusic() : startMusic(); });
+
+// ---------- Level generator ----------
+// Seeded random, so a level number and difficulty always give the same layout.
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Cells in the forward direction of an arrow, up to the board edge.
+function rayOf(r, c, dir, rows, cols) {
+  const [dr, dc] = DIRS[dir];
+  const cells = [];
+  let y = r + dr, x = c + dc;
+  while (y >= 0 && y < rows && x >= 0 && x < cols) {
+    cells.push([y, x]);
+    y += dr; x += dc;
+  }
+  return cells;
+}
+
+// Simulates removal, where each round removes every arrow that is free at that moment.
+//   rounds:    how many rounds the puzzle takes (higher = longer chain). -1 = unsolvable.
+//   freeFirst: how many arrows can move at the very start.
+//   maxFree:   the most arrows that are free in any round.
+function analyze(list, rows, cols) {
+  let alive = list.map(a => ({ ...a }));
+  let rounds = 0, freeFirst = -1, maxFree = 0;
+  while (alive.length) {
+    const occ = new Set(alive.map(a => a.r + ',' + a.c));
+    const free = new Set(
+      alive.filter(a => rayOf(a.r, a.c, a.dir, rows, cols).every(([y, x]) => !occ.has(y + ',' + x)))
+    );
+    if (!free.size) return { rounds: -1, freeFirst: 0, maxFree: 0 };
+    if (freeFirst < 0) freeFirst = free.size;
+    maxFree = Math.max(maxFree, free.size);
+    alive = alive.filter(a => !free.has(a));
+    rounds++;
+  }
+  return { rounds, freeFirst, maxFree };
+}
+
+// Builds a solvable board by placing arrows one at a time.
+// Rules that keep it solvable:
+//   - A new arrow cannot sit in the path of an arrow already placed.
+//     So the removal order is the placement order, and every level is solvable.
+//   - Every arrow after the first starts blocked, so only one arrow is free at the start.
+function generateLevel(n) {
+  const cfg = DIFF[difficulty];
+  const size = cfg.sizeFor(n);
+  const target = Math.min(
+    Math.floor(size * size * cfg.density),
+    Math.max(cfg.minArrows, 4 + Math.floor(n * cfg.arrowGrowth))
+  );
+  const minRounds = Math.min(cfg.minRounds(n), target);
+  const seedOffset = DIFF_KEYS.indexOf(difficulty) * 1000003;
+  let fallback = null, fallbackScore = Infinity;
+
+  for (let attempt = 0; attempt < 2000; attempt++) {
+    const rand = mulberry32(n * 7919 + attempt * 104729 + seedOffset);
+    const placed = [];
+    const occ = new Set(), blocked = new Set();
+    let tries = 0;
+    while (placed.length < target && tries < 400) {
+      tries++;
+      const r = Math.floor(rand() * size), c = Math.floor(rand() * size);
+      const key = r + ',' + c;
+      if (occ.has(key) || blocked.has(key)) continue;
+      const dir = 'UDLR'[Math.floor(rand() * 4)];
+      const ray = rayOf(r, c, dir, size, size);
+      if (placed.length > 0 && !ray.some(([y, x]) => occ.has(y + ',' + x))) continue;
+      placed.push({ r, c, dir, col: rand() < 0.5 ? 'b' : 'n' });
+      occ.add(key);
+      ray.forEach(([y, x]) => blocked.add(y + ',' + x));
+    }
+
+    const info = analyze(placed, size, size);
+    if (info.rounds < 0) continue;
+
+    if (info.freeFirst === 1 && info.maxFree <= cfg.maxFree && info.rounds >= minRounds) {
+      return finish(n, size, placed);
+    }
+    const score = Math.abs(info.freeFirst - 1) * 10
+                + Math.max(0, info.maxFree - cfg.maxFree) * 10
+                + Math.max(0, minRounds - info.rounds) * 5;
+    if (score < fallbackScore) { fallbackScore = score; fallback = placed; }
+  }
+  return finish(n, size, fallback || []);
+}
+
+function finish(n, size, placed) {
+  return {
+    name: `Level ${n}`,
+    rows: size,
+    cols: size,
+    arrows: placed.map(a => [a.r, a.c, a.dir, a.col]),
+  };
+}
+
+function buildLevel(n) {
+  if (n === 1 && difficulty === 'normal') {
+    return { name: 'Level 1', rows: 4, cols: 4, arrows: LEVEL1_ARROWS };
+  }
+  return generateLevel(n);
+}
+
+// Returns the level from the cache, generating it only the first time.
+function getLevel(n) {
+  const key = difficulty + ':' + n;
+  if (!levelCache.has(key)) levelCache.set(key, buildLevel(n));
+  return levelCache.get(key);
+}
+
+// ---------- Helpers ----------
+function clone(list) { return list.map(a => ({ ...a })); }
+
+function msg(text, good = false) {
+  msgEl.textContent = text;
+  msgEl.style.color = good ? '#16a34a' : '#dc2626';
+}
+
+function note(id, text, good = false) {
+  const el = $(id);
+  el.textContent = text;
+  el.classList.toggle('good', good);
+}
+
+function at(r, c) {
+  return arrows.find(a => a.alive && a.r === r && a.c === c);
+}
+
+// An arrow can exit only if every cell in its forward direction is empty.
+function canExit(a) {
+  return rayOf(a.r, a.c, a.dir, LEVEL.rows, LEVEL.cols).every(([y, x]) => !at(y, x));
+}
+
+function isSolvable() {
+  return analyze(initial, LEVEL.rows, LEVEL.cols).rounds >= 0;
+}
+
+function openOverlay(id) { $(id).classList.add('show'); }
+function closeOverlay(id) { $(id).classList.remove('show'); }
+
+// ---------- Timer ----------
+function fmtTime(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Time limit of the current level in ms (null if the mode has none).
+function limitMs() {
+  const f = DIFF[difficulty].timeLimit;
+  return f ? f(currentLevel) * 1000 : null;
+}
+
+// Timer text: remaining time in Master, elapsed time elsewhere.
+function timerText() {
+  const lim = limitMs();
+  return lim ? fmtTime(lim - timeMs) : fmtTime(timeMs);
+}
+
+function startTimer() {
+  if (timerId) clearInterval(timerId);
+  // The ring is redrawn every frame, so it moves on its own and not only on a tap.
+  if (!window.ringLoopOn) {
+    window.ringLoopOn = true;
+    const ringLoop = () => { updateRing(); requestAnimationFrame(ringLoop); };
+    ringLoop();
+  }
+  timerId = setInterval(() => {
+    // Time only passes while no overlay is open and the level is not finished.
+    if (finished || document.querySelector('.overlay.show')) return;
+    timeMs += 100;
+    const lim = limitMs();
+    if (lim && timeMs >= lim) {
+      timeMs = lim;
+      timeUp();
+      return;
+    }
+    setText('timer', timerText());
+    $('timerPill').classList.toggle('danger', !!lim && lim - timeMs <= 10000);
+  }, 100);
+}
+
+// Time is up: the level is lost.
+function timeUp() {
+  finished = true;
+  busy = true;
+  buzz([80, 60, 80]);
+  renderHud();
+  showLoseOverlay('time');
+}
+
+// Master: a bright line runs around the board and shrinks as time runs out.
+function updateRing() {
+  const ring = $('ring'), rect = $('ringRect');
+  if (!ring || !rect) return;
+  const lim = limitMs();
+  ring.classList.toggle('hidden', !lim);
+  if (!lim) return;
+  const left = Math.max(0, lim - timeMs);
+  const frac = left / lim;
+  const color = frac > 0.5 ? '#22c55e' : frac > 0.2 ? '#f59e0b' : '#ef4444';
+  rect.style.strokeDasharray = `${frac * 100} 100`;
+  rect.style.stroke = color;
+  rect.style.color = color;
+  ring.classList.toggle('danger', left <= 10000 && left > 0);
+}
+
+// ---------- Rendering ----------
+// Rebuilds the board. Do NOT call this right after a wrong tap, because it would wipe the red blink.
+function renderBoard() {
+  board.style.gridTemplateColumns = `repeat(${LEVEL.cols}, 1fr)`;
+  board.classList.remove('big-arrows'); // all modes use the same clean box style
+  board.innerHTML = '';
+  for (let r = 0; r < LEVEL.rows; r++) {
+    for (let c = 0; c < LEVEL.cols; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const a = at(r, c);
+      if (a) {
+        const el = document.createElement('div');
+        el.className = 'arrow';
+        el.dataset.id = a.id;
+        el.innerHTML = `
+          <svg viewBox="0 0 40 40" style="transform: rotate(${ROT[a.dir]}deg)">
+            <path d="M4 14h19V7l14 13-14 13v-7H4z" fill="${COLORS[a.col]}"/>
+          </svg>`;
+        cell.appendChild(el);
+      }
+      board.appendChild(cell);
+    }
+  }
+}
+
+// Updates the counters and pills only. Safe to call at any time, it never touches the board.
+function renderHud() {
+  setText('left', arrows.filter(a => a.alive).length);
+  setText('moves', moves);
+  setText('hintCount', hintsLeft + inv.hint);
+  setText('diamonds', diamonds);
+  setText('trophies', trophies);
+  setText('timer', timerText());
+
+  // Trophies exist in Expert and Master.
+  $('trophyPill').classList.toggle('hidden', DIFF[difficulty].rewards !== 'trophy');
+
+  // Combo pill shows only when a streak is running.
+  $('streakPill').classList.toggle('hidden', streak < 2);
+  setText('streak', streak);
+
+  // Undo badge: free undos plus purchased ones (hidden in Normal, where undo is unlimited).
+  if (undosLeft === null) {
+    $('undoCount').classList.add('hidden');
+  } else {
+    $('undoCount').classList.remove('hidden');
+    setText('undoCount', undosLeft + inv.undo);
+  }
+
+  // Lives pill: current lives, plus spare lives bought in the Shop.
+  if (lives === null) {
+    $('livesPill').classList.add('hidden');
+  } else {
+    $('livesPill').classList.remove('hidden');
+    setText('lives', inv.life > 0 ? `${lives} (+${inv.life})` : lives);
+  }
+}
+
+function render() {
+  renderBoard();
+  renderHud();
+  updateRing();
+}
+
+// ---------- Actions ----------
+// Wrong tap: the whole box blinks red, and the arrow shakes.
+function flashWrong(a) {
+  const cell = board.querySelector(`.arrow[data-id="${a.id}"]`);
+  if (!cell) return;
+  const box = cell.parentElement;
+  cell.classList.remove('shake', 'wrong');
+  box.classList.remove('wrong-cell');
+  void box.offsetWidth; // restart the blink animation
+  cell.classList.add('shake', 'wrong');
+  box.classList.add('wrong-cell');
+  setTimeout(() => {
+    cell.classList.remove('wrong');
+    box.classList.remove('wrong-cell');
+  }, 650);
+}
+
+// Shows the loss overlay. kind = 'lives' (Game Over) or 'time' (Time Up).
+function showLoseOverlay(kind) {
+  if (kind === 'time') {
+    setText('loseTitle', "Time's Up!");
+    setText('loseText', 'You did not escape in time. Try again, you can do it.');
+    $('loseBuyLifeBtn').classList.add('hidden');
+  } else {
+    setText('loseTitle', 'Game Over');
+    setText('loseText', 'You ran out of lives. Wrong arrows cost a life.');
+    $('loseBuyLifeBtn').classList.remove('hidden');
+    setText('loseBuyLifeBtn', `Buy 1 Life · ${lifeCostText()}`);
+  }
+  note('loseNote', '');
+  openOverlay('loseOverlay');
+}
+
+function tap(a) {
+  if (busy || finished || !a || !a.alive) return;
+
+  if (!canExit(a)) {
+    mistakes++;
+    streak = 0;
+    buzz(40);
+    sfxWrong();
+    // Only update the HUD here, so the board (and the red blink) is not rebuilt.
+    flashWrong(a);
+
+    let text = 'Blocked!';
+    if (lives !== null) {
+      lives--;
+      if (lives <= 0 && inv.life > 0) {
+        // A spare life from the Shop is used automatically.
+        inv.life--;
+        saveInv();
+        lives = 1;
+        text = 'Spare life used! Keep going.';
+      } else if (lives <= 0) {
+        busy = true;
+        msg('');
+        showLoseOverlay('lives');
+        renderHud();
+        return;
+      } else {
+        text = `Wrong arrow! ${lives} ${lives === 1 ? 'life' : 'lives'} left.`;
+      }
+    }
+    msg(text);
+    renderHud();
+    return;
+  }
+
+  // Valid move: animate out quickly and remove.
+  busy = true;
+  msg('');
+  const snapshot = clone(arrows);
+  const cell = board.querySelector(`.arrow[data-id="${a.id}"]`);
+  const [dr, dc] = DIRS[a.dir];
+  if (cell) {
+    cell.style.transform = `translate(${dc * 600}px, ${dr * 600}px)`;
+    cell.style.opacity = '0';
+  }
+  buzz(15);
+  sfxMove();
+
+  setTimeout(() => {
+    history.push(snapshot);
+    a.alive = false;
+    moves++;
+    streak++;
+    bestStreak = Math.max(bestStreak, streak);
+    busy = false;
+    render();
+    if (streak >= 3 && streak % 3 === 0) msg(`Combo x${streak}!`, true);
+    checkWin();
+  }, 220);
+}
+
+// Stars: 3 = no mistakes and no hints, 2 = up to 2 mistakes/hints, 1 = everything else.
+function starsFor() {
+  if (mistakes === 0 && hintsUsed === 0) return 3;
+  if (mistakes + hintsUsed <= 2) return 2;
+  return 1;
+}
+
+function starsHtml(n) {
+  let s = '';
+  for (let i = 1; i <= 3; i++) s += `<span class="${i <= n ? 'on' : 'off'}">★</span>`;
+  return s;
+}
+
+// Rewards are kept small, so they are worth saving for. Each one is paid only once per achievement.
+//   base:          3 + 0.5 per level
+//   first clear:   a small part of base
+//   stars:         the star-factor difference times base times gemMult
+//   under par:     Hard and Expert, first time only
+//   combo 8+:      Hard gives 1 Undo, other modes give a little 💎 (first time only)
+//   Hard items:    3★ on levels 3, 6, 9… gives 1 Hint (first time only)
+//   Trophies:      3★ on levels 5, 10, 15… gives 1 🏆 in Expert and Master (first time only)
+//   Diamonds are capped per level at base.
+function checkWin() {
+  if (!arrows.every(a => !a.alive)) return;
+  finished = true;
+  buzz([60, 40, 60]);
+  sfxWin();
+
+  const cfg = DIFF[difficulty];
+  const n = currentLevel;
+  const base = 3 + Math.floor(n * 0.5);
+  const stars = starsFor();
+  const key = `${difficulty}:${n}`;
+
+  const records = loadRecords();
+  const rec = getRecord(records, key);
+  const prevStars = rec.stars;
+
+  const lines = [];
+  let gems = 0;
+  let newHints = 0, newUndos = 0, newTrophies = 0;
+  const addGems = (amt, label) => {
+    const v = Math.round(amt * cfg.gemMult);
+    if (v > 0) { gems += v; lines.push(`${label}: +${v} 💎`); }
+  };
+
+  // Diamonds for clears and stars.
+  if (prevStars === 0) addGems(base * 0.3, 'First clear');
+  const starGain = STAR_FACTOR[stars] - STAR_FACTOR[prevStars];
+  if (starGain > 0) {
+    addGems(starGain * base * 0.6, prevStars === 0 ? `${stars}★` : `Upgrade ${prevStars}★ → ${stars}★`);
+  }
+
+  // Time bonus (Hard and Expert).
+  if (cfg.parSeconds) {
+    const parMs = cfg.parSeconds(n) * 1000;
+    if (timeMs <= parMs && !rec.time) {
+      rec.time = true;
+      addGems(base * 0.15, `Under par (${fmtTime(parMs)})`);
+    }
+  }
+
+  // Combo bonus (8 or more in a row, first time only).
+  if (bestStreak >= 8 && !rec.combo) {
+    rec.combo = true;
+    if (cfg.rewards === 'items') {
+      newUndos++;
+      lines.push(`Combo x${bestStreak}: +1 Undo`);
+    } else {
+      addGems(base * 0.1, `Combo x${bestStreak}`);
+    }
+  }
+
+  // Mode-specific items for a first 3-star clear.
+  if (stars === 3 && prevStars < 3) {
+    if (cfg.rewards === 'items' && n % 3 === 0) {
+      newHints++;
+      lines.push('3★ on a level 3/6/9…: +1 Hint');
+    }
+    if (cfg.rewards === 'trophy' && n % 5 === 0) {
+      newTrophies++;
+      lines.push('3★ on a level 5/10/15…: +1 🏆');
+    }
+  }
+
+  // Cap the diamonds of a single level.
+  const cap = Math.max(1, Math.round(base));
+  if (gems > cap) {
+    lines.push(`(Diamonds capped at ${cap} per level)`);
+    gems = cap;
+  }
+
+  rec.stars = Math.max(prevStars, stars);
+  records[key] = rec;
+  saveRecords(records);
+
+  diamonds += gems;
+  saveDiamonds();
+  if (newTrophies) { trophies += newTrophies; saveTrophies(); }
+  if (newHints || newUndos) {
+    inv.hint += newHints;
+    inv.undo += newUndos;
+    saveInv();
+  }
+
+  if (n === getMax(difficulty)) setMax(difficulty, n + 1);
+
+  const parts = [];
+  if (gems) parts.push(`+${gems} 💎`);
+  if (newTrophies) parts.push(`+${newTrophies} 🏆`);
+  if (newHints) parts.push(`+${newHints} Hint`);
+  if (newUndos) parts.push(`+${newUndos} Undo`);
+
+  $('winStars').innerHTML = starsHtml(stars);
+  $('winText').textContent = `${LEVEL.name} (${cfg.label}) complete.`;
+  $('winStats').textContent = `Time ${fmtTime(timeMs)} · Moves ${moves} · Mistakes ${mistakes} · Best combo ${bestStreak}`;
+  $('winReward').textContent = parts.length ? parts.join('   ') : 'No new reward this time.';
+  $('winBreakdown').innerHTML = lines.map(l => `• ${l}`).join('<br>');
+  render();
+  openOverlay('winOverlay');
+}
+
+function reset() {
+  arrows = clone(initial);
+  history = [];
+  busy = false;
+  finished = false;
+  lives = DIFF[difficulty].lives;
+  undosLeft = DIFF[difficulty].undos;
+  hintsLeft = DIFF[difficulty].hints;
+  hintsUsed = 0;
+  mistakes = 0;
+  moves = 0;
+  streak = 0;
+  bestStreak = 0;
+  timeMs = 0;
+  msg('');
+  render();
+}
+
+function loadLevel(n) {
+  currentLevel = n;
+  LEVEL = getLevel(n);
+  initial = LEVEL.arrows.map(([r, c, dir, col], id) => ({ id, r, c, dir, col, alive: true }));
+  setText('levelPill', `${LEVEL.name} · ${DIFF[difficulty].label}`);
+  if (!isSolvable()) console.warn(`${LEVEL.name} has no solution.`);
+  reset();
+  startTimer();
+}
+
+// Switching mode opens that mode's own furthest level and its own wallet.
+function setDifficulty(d) {
+  difficulty = d;
+  localStorage.setItem('arrowEscape.difficulty', d);
+  loadWallet(d);
+  updateDiffUI();
+  loadLevel(getMax(d));
+}
+
+function updateDiffUI() {
+  document.querySelectorAll('#diffSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.diff === difficulty);
+  });
+  setText('diffDesc', DIFF[difficulty].desc);
+  setText('diffProgress', `${DIFF[difficulty].label} progress: level ${getMax(difficulty)}`);
+}
+
+// ---------- Lives and Shop ----------
+// Expert and Master pay for lives with trophies. Other modes pay diamonds.
+function lifeCost() {
+  return (difficulty === 'expert' || difficulty === 'master')
+    ? { cur: 'trophy', amt: LIFE_TROPHY_PRICE }
+    : { cur: 'gem', amt: PRICES.life };
+}
+
+function lifeCostText() {
+  const c = lifeCost();
+  return c.cur === 'trophy' ? `${c.amt} 🏆` : `${c.amt} 💎`;
+}
+
+// Pays for a life. Returns true if the payment worked.
+function payLife() {
+  const c = lifeCost();
+  if (c.cur === 'trophy') {
+    if (trophies < c.amt) return false;
+    trophies -= c.amt;
+    saveTrophies();
+  } else {
+    if (diamonds < c.amt) return false;
+    diamonds -= c.amt;
+    saveDiamonds();
+  }
+  return true;
+}
+
+function updateShop() {
+  setText('shopTitle', `Shop · ${DIFF[difficulty].label}`);
+  setText('shopGems', diamonds);
+  const tEl = $('shopTrophies');
+  if (DIFF[difficulty].rewards === 'trophy') {
+    tEl.classList.remove('hidden');
+    tEl.textContent = `Trophies: ${trophies} 🏆`;
+  } else {
+    tEl.classList.add('hidden');
+  }
+  setText('shopOwned', `Owned: ${inv.hint} hint, ${inv.undo} undo, ${inv.life} life`);
+  setText('buyHintBtn', `+1 Hint · ${PRICES.hint} 💎`);
+  setText('buyLifeBtn', lives === null
+    ? 'Life: only in Hard, Expert and Master'
+    : `+1 Life · ${lifeCostText()}`);
+  setText('buyUndoBtn', undosLeft === null
+    ? 'Undo: unlimited in Normal'
+    : `+1 Undo · ${PRICES.undo} 💎`);
+}
+
+function openShop() {
+  updateShop();
+  note('shopNote', '');
+  openOverlay('shopOverlay');
+}
+
+// Buys one item. It goes into this mode's inventory, so it is kept after restarts.
+function buy(item) {
+  if (item === 'life') {
+    if (lives === null) { note('shopNote', 'Lives are only in Hard, Expert and Master.'); return; }
+    if (!payLife()) {
+      note('shopNote', `Not enough ${lifeCost().cur === 'trophy' ? '🏆' : '💎'}. A life costs ${lifeCostText()}.`);
+      return;
+    }
+    inv.life++;
+    saveInv();
+    renderHud();
+    updateShop();
+    note('shopNote', 'Bought 1 life. Kept for later.', true);
+    return;
+  }
+
+  if (item === 'undo' && undosLeft === null) { note('shopNote', 'Undo is unlimited in Normal.'); return; }
+
+  const price = PRICES[item];
+  if (diamonds < price) {
+    note('shopNote', `Not enough 💎. You need ${price - diamonds} more.`);
+    return;
+  }
+
+  diamonds -= price;
+  saveDiamonds();
+  inv[item]++;
+  saveInv();
+  renderHud();
+  updateShop();
+  note('shopNote', `Bought 1 ${item}. Kept for later.`, true);
+}
+
+// Clears all saved progress in every mode after a confirmation. Settings are kept.
+function resetProgress() {
+  if (!confirm('Reset all progress? Levels, stars, diamonds, trophies and purchases will be deleted in every mode.')) return;
+  DIFF_KEYS.forEach(d => {
+    localStorage.removeItem(maxKey(d));
+    localStorage.removeItem(gemsKey(d));
+    localStorage.removeItem(invKey(d));
+    localStorage.removeItem(trophyKey(d));
+  });
+  ['arrowEscape.records', 'arrowEscape.stars'].forEach(k => localStorage.removeItem(k));
+  levelCache.clear();
+  loadWallet(difficulty);
+  closeOverlay('settingsOverlay');
+  loadLevel(1);
+  msg('Progress reset.', true);
+}
+
+// ---------- Events ----------
+board.addEventListener('click', e => {
+  const el = e.target.closest('.arrow');
+  if (!el) return;
+  tap(arrows.find(x => x.id == el.dataset.id));
+});
+
+$('undoBtn').onclick = () => {
+  if (busy || finished) return;
+  if (!history.length) { msg('Nothing to undo.'); return; }
+  if (undosLeft !== null) {
+    if (undosLeft > 0) {
+      undosLeft--;
+    } else if (inv.undo > 0) {
+      inv.undo--;
+      saveInv();
+    } else {
+      msg('No undos left. Buy one in the Shop.');
+      return;
+    }
+  }
+  arrows = history.pop();
+  moves = Math.max(0, moves - 1);
+  streak = 0;
+  msg('');
+  render();
+};
+
+$('hintBtn').onclick = () => {
+  if (busy || finished) return;
+  if (hintsLeft + inv.hint <= 0) {
+    msg('No hints left. Buy more in the Shop.');
+    return;
+  }
+  if (hintsLeft > 0) {
+    hintsLeft--;
+  } else {
+    inv.hint--;
+    saveInv();
+  }
+  hintsUsed++;
+  const a = arrows.find(x => x.alive && canExit(x));
+  renderHud();
+  if (!a) { msg('No hint available.'); return; }
+  const cell = board.querySelector(`.arrow[data-id="${a.id}"]`);
+  if (cell) {
+    cell.classList.add('hint');
+    setTimeout(() => cell.classList.remove('hint'), 1200);
+  }
+  msg('Highlighted arrow can exit now.', true);
+};
+
+$('restartBtn').onclick = () => { if (!busy) reset(); };
+
+// Diamonds pill opens the shop directly.
+$('gemsPill').onclick = openShop;
+
+// Home and Pause both open the pause menu for now.
+$('pauseBtn').onclick = () => openOverlay('pauseOverlay');
+$('homeBtn').onclick = () => openOverlay('pauseOverlay');
+$('resumeBtn').onclick = () => closeOverlay('pauseOverlay');
+$('pauseShopBtn').onclick = () => {
+  closeOverlay('pauseOverlay');
+  openShop();
+};
+$('pauseRestartBtn').onclick = () => {
+  closeOverlay('pauseOverlay');
+  if (!busy) reset();
+};
+
+$('shopCloseBtn').onclick = () => closeOverlay('shopOverlay');
+$('buyHintBtn').onclick = () => buy('hint');
+$('buyLifeBtn').onclick = () => buy('life');
+$('buyUndoBtn').onclick = () => buy('undo');
+
+// Game over: buy a life and keep playing the same board.
+$('loseBuyLifeBtn').onclick = () => {
+  if (!payLife()) {
+    const c = lifeCost();
+    note('loseNote', `Not enough ${c.cur === 'trophy' ? '🏆' : '💎'}. A life costs ${lifeCostText()}.`);
+    return;
+  }
+  lives = 1;
+  busy = false;
+  closeOverlay('loseOverlay');
+  renderHud();
+  msg('Extra life bought. Keep going!', true);
+};
+
+$('nextBtn').onclick = () => {
+  closeOverlay('winOverlay');
+  loadLevel(currentLevel + 1);
+};
+$('winRestartBtn').onclick = () => { closeOverlay('winOverlay'); reset(); };
+
+// Try Again: the level is cached, so this is instant.
+$('loseRetryBtn').onclick = () => {
+  closeOverlay('loseOverlay');
+  loadLevel(currentLevel);
+};
+
+$('settingsBtn').onclick = () => {
+  $('soundToggle').checked = sound;
+  $('hapticToggle').checked = haptics;
+  $('musicToggle').checked = music;
+  renderTracks();
+  updateSfxUI();
+  updateDiffUI();
+  openOverlay('settingsOverlay');
+};
+$('soundToggle').onchange = e => {
+  sound = e.target.checked;
+  localStorage.setItem('arrowEscape.sound', sound ? 'on' : 'off');
+  if (sound) sfxMove();
+};
+$('hapticToggle').onchange = e => {
+  haptics = e.target.checked;
+  localStorage.setItem('arrowEscape.haptics', haptics ? 'on' : 'off');
+  buzz(20);
+};
+document.querySelectorAll('#diffSeg button').forEach(b => {
+  b.onclick = () => setDifficulty(b.dataset.diff);
+});
+$('musicToggle').onchange = e => {
+  music = e.target.checked;
+  localStorage.setItem('arrowEscape.music', music ? 'on' : 'off');
+  if (music) { MUSIC.armed = true; startMusic(); } else stopMusic();
+  renderTracks();
+};
+// Sound effect style: highlight the chosen one and play a sample.
+function updateSfxUI() {
+  document.querySelectorAll('#sfxSeg button').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.sfx) === sfxStyle);
+  });
+}
+document.querySelectorAll('#sfxSeg button').forEach(b => {
+  b.onclick = () => {
+    sfxStyle = Number(b.dataset.sfx);
+    localStorage.setItem('arrowEscape.sfx', sfxStyle);
+    updateSfxUI();
+    sfxWin();
+  };
+});
+$('resetProgressBtn').onclick = resetProgress;
+$('settingsCloseBtn').onclick = () => closeOverlay('settingsOverlay');
+
+// Tapping the dark area outside a card closes it (Game Over is excluded on purpose).
+['pauseOverlay', 'winOverlay', 'settingsOverlay', 'shopOverlay'].forEach(id => {
+  $(id).addEventListener('click', e => { if (e.target.id === id) closeOverlay(id); });
+});
+
+// ---------- Start ----------
+loadWallet(difficulty);
+loadLevel(getMax(difficulty));
+</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
