@@ -232,7 +232,7 @@
   /* ===== Me page ===== */
   #mePage { background: #e9edf5; padding: 0; align-items: stretch; justify-content: stretch; }
   .mepage { width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; height: 100%; }
-  .mehdr { position: relative; background: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; text-align: center; border-bottom: 1px solid #dde3ee; }
+  .mehdr { position: relative; background: #fff; color: #14213d; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; text-align: center; border-bottom: 1px solid #dde3ee; }
   .mehdr h2 { font-size: 20px; }
   #meBack { position: absolute; left: 8px; bottom: 4px; width: 46px; height: 46px; border: none; background: none; font-size: 34px; color: #14213d; cursor: pointer; }
   .mebody { flex: 1; overflow-y: auto; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
@@ -297,7 +297,7 @@
   <div class="msg" id="msg"></div>
 
   <div class="bottom" style="margin-top: 12px;">
-    <button class="bbtn" id="undoBtn"><span class="ico">↶</span>Undo<span class="badge hidden" id="undoCount">0</span></button>
+    <button class="bbtn" id="soundBtn"><span class="ico" id="soundIco">🔊</span><span id="soundLbl">Sound</span></button>
     <button class="bbtn" id="hintBtn"><span class="ico">💡</span>Hint<span class="badge" id="hintCount">3</span></button>
     <button class="bbtn" id="restartBtn"><span class="ico">⟳</span>Restart</button>
     <button class="bbtn" id="meBtn"><span class="ico">👤</span>Me</button>
@@ -359,7 +359,6 @@
     <p style="font-size: 12px; margin-top: 4px;">Diamonds and purchases work only in the mode they were earned in.</p>
     <button class="btn-main" id="buyHintBtn">+1 Hint</button>
     <button class="btn-main" id="buyLifeBtn">+1 Life</button>
-    <button class="btn-main" id="buyUndoBtn">+1 Undo</button>
     <div class="note" id="shopNote"></div>
     <button class="btn-main btn-ghost" id="shopCloseBtn">Close</button>
   </div>
@@ -436,7 +435,7 @@
 const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
 const ROT = { R: 0, D: 90, L: 180, U: 270 };
 const COLORS = { b: '#2563eb', n: '#14213d' };
-const PRICES = { hint: 8, life: 20, undo: 6 };   // in 💎
+const PRICES = { hint: 8, life: 20 };   // in 💎
 const LIFE_TROPHY_PRICE = 2;                      // Expert and Master: a life costs 2 🏆
 const STAR_FACTOR = [0, 0.5, 1, 1.5];             // reward factor for 0, 1, 2, 3 stars
 
@@ -469,7 +468,7 @@ const DIFF = {
     parSeconds: n => 25 + n * 5, timeLimit: null, gemMult: 0.8, rewards: 'items',
     sizeFor: n => (n <= 4 ? 5 : n <= 14 ? 6 : 7),
     minRounds: n => 4 + Math.floor(n * 0.6),
-    desc: 'Only one correct move at a time. Rewards: 💎, a Hint for 3★ on levels 3, 6, 9… and an Undo for combos of 8+.',
+    desc: 'Only one correct move at a time. Rewards: 💎 and a Hint for 3★ on levels 3, 6, 9….',
   },
   expert: {
     label: 'Expert', density: 0.62, arrowGrowth: 1.8, minArrows: 0, maxFree: 1, hints: 1, undos: 0, lives: 1,
@@ -927,8 +926,25 @@ function isSolvable() {
   return analyze(initial, LEVEL.rows, LEVEL.cols).rounds >= 0;
 }
 
-function openOverlay(id) { $(id).classList.add('show'); }
-function closeOverlay(id) { $(id).classList.remove('show'); }
+function openOverlay(id) { $(id).classList.add('show'); syncBar(); }
+function closeOverlay(id) { $(id).classList.remove('show'); syncBar(); }
+
+// The phone's status bar colour follows the screen: dark intro, white game and Me page,
+// and a darker shade while a popup dims the screen.
+function mixHex(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return '#' + x.map((v, i) => Math.round(v * (1 - t) + y[i] * t).toString(16).padStart(2, '0')).join('');
+}
+function syncBar() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const intro = $('intro');
+  if (intro && !intro.classList.contains('out')) { meta.content = '#0b1020'; return; }
+  let c = '#ffffff';
+  if (document.querySelector('.overlay.show:not(#mePage)')) c = mixHex(c, '#0f172a', .45);
+  meta.content = c;
+}
 
 // ---------- Timer ----------
 function fmtTime(ms) {
@@ -1037,14 +1053,6 @@ function renderHud() {
   // Combo pill shows only when a streak is running.
   $('streakPill').classList.toggle('hidden', streak < 2);
   setText('streak', streak);
-
-  // Undo badge: free undos plus purchased ones (hidden in Normal, where undo is unlimited).
-  if (undosLeft === null) {
-    $('undoCount').classList.add('hidden');
-  } else {
-    $('undoCount').classList.remove('hidden');
-    setText('undoCount', undosLeft + inv.undo);
-  }
 
   // Lives pill: current lives, plus spare lives bought in the Shop.
   if (lives === null) {
@@ -1221,12 +1229,7 @@ function checkWin() {
   // Combo bonus (8 or more in a row, first time only).
   if (bestStreak >= 8 && !rec.combo) {
     rec.combo = true;
-    if (cfg.rewards === 'items') {
-      newUndos++;
-      lines.push(`Combo x${bestStreak}: +1 Undo`);
-    } else {
-      addGems(base * 0.1, `Combo x${bestStreak}`);
-    }
+    addGems(base * 0.1, `Combo x${bestStreak}`);
   }
 
   // Mode-specific items for a first 3-star clear.
@@ -1361,14 +1364,11 @@ function updateShop() {
   } else {
     tEl.classList.add('hidden');
   }
-  setText('shopOwned', `Owned: ${inv.hint} hint, ${inv.undo} undo, ${inv.life} life`);
+  setText('shopOwned', `Owned: ${inv.hint} hint, ${inv.life} life`);
   setText('buyHintBtn', `+1 Hint · ${PRICES.hint} 💎`);
   setText('buyLifeBtn', lives === null
     ? 'Life: only in Hard, Expert and Master'
     : `+1 Life · ${lifeCostText()}`);
-  setText('buyUndoBtn', undosLeft === null
-    ? 'Undo: unlimited in Normal'
-    : `+1 Undo · ${PRICES.undo} 💎`);
 }
 
 function openShop() {
@@ -1393,7 +1393,6 @@ function buy(item) {
     return;
   }
 
-  if (item === 'undo' && undosLeft === null) { note('shopNote', 'Undo is unlimited in Normal.'); return; }
 
   const price = PRICES[item];
   if (diamonds < price) {
@@ -1433,27 +1432,6 @@ board.addEventListener('click', e => {
   if (!el) return;
   tap(arrows.find(x => x.id == el.dataset.id));
 });
-
-$('undoBtn').onclick = () => {
-  if (busy || finished) return;
-  if (!history.length) { msg('Nothing to undo.'); return; }
-  if (undosLeft !== null) {
-    if (undosLeft > 0) {
-      undosLeft--;
-    } else if (inv.undo > 0) {
-      inv.undo--;
-      saveInv();
-    } else {
-      msg('No undos left. Buy one in the Shop.');
-      return;
-    }
-  }
-  arrows = history.pop();
-  moves = Math.max(0, moves - 1);
-  streak = 0;
-  msg('');
-  render();
-};
 
 $('hintBtn').onclick = () => {
   if (busy || finished) return;
@@ -1500,7 +1478,6 @@ $('pauseRestartBtn').onclick = () => {
 $('shopCloseBtn').onclick = () => closeOverlay('shopOverlay');
 $('buyHintBtn').onclick = () => buy('hint');
 $('buyLifeBtn').onclick = () => buy('life');
-$('buyUndoBtn').onclick = () => buy('undo');
 
 // Game over: buy a life and keep playing the same board.
 $('loseBuyLifeBtn').onclick = () => {
@@ -1532,6 +1509,7 @@ $('soundToggle').onchange = e => {
   sound = e.target.checked;
   localStorage.setItem('arrowEscape.sound', sound ? 'on' : 'off');
   if (sound) sfxMove();
+  updateSoundBtn();
 };
 $('hapticToggle').onchange = e => {
   haptics = e.target.checked;
@@ -1602,6 +1580,20 @@ $('meName').oninput = e => {
   $('meAvatar').textContent = (v[0] || 'P').toUpperCase();
 };
 
+// ---------- Quick sound button (replaces Undo) ----------
+function updateSoundBtn() {
+  $('soundIco').textContent = sound ? '🔊' : '🔇';
+  $('soundLbl').textContent = sound ? 'Sound' : 'Muted';
+}
+$('soundBtn').onclick = () => {
+  sound = !sound;
+  localStorage.setItem('arrowEscape.sound', sound ? 'on' : 'off');
+  if (sound) sfxMove();
+  $('soundToggle').checked = sound;
+  updateSoundBtn();
+};
+updateSoundBtn();
+
 // ---------- Me page items ----------
 function totals() {
   const rec = loadRecords();
@@ -1660,6 +1652,7 @@ $('infoCloseBtn').onclick = () => closeOverlay('infoOverlay');
   });
   $('introPlay').onclick = () => {
     $('intro').classList.add('out');
+    syncBar();
     setTimeout(() => $('intro').remove(), 600);
   };
 })();
