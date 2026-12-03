@@ -1,6 +1,6 @@
 // Arrow Escape service worker: opens instantly from cache, updates quietly in the background.
 // When you upload a new index.html, change the version number below (v4, v5...) so phones refresh.
-const CACHE = 'arrow-escape-v7';
+const CACHE = 'arrow-escape-v9';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './maskable-icon.png'];
 
 self.addEventListener('install', e => {
